@@ -1,4 +1,8 @@
-import { Image, StyleSheet, Platform, TouchableOpacity, Linking, Button, View, Text} from 'react-native';
+import { Image, StyleSheet, Platform, TouchableOpacity, Linking, Button, View, Text, Alert} from 'react-native';
+import React, { useEffect } from 'react'; // 1. 引入 useEffect
+
+// 2. 引入 Firebase Messaging
+import messaging from '@react-native-firebase/messaging';
 
 import { HelloWave } from '@/components/HelloWave';
 import ParallaxScrollView from '@/components/ParallaxScrollView';
@@ -6,6 +10,52 @@ import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 
 export default function HomeScreen() {
+  // --- 新增通知邏輯開始 ---
+  useEffect(() => {
+    // A. 請求通知權限
+    const requestUserPermission = async () => {
+      const authStatus = await messaging().requestPermission();
+      const enabled =
+        authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
+        authStatus === messaging.AuthorizationStatus.PROVISIONAL;
+
+      if (enabled) {
+        console.log('Authorization status:', authStatus);
+        getFCMToken(); // 權限允許後取得 Token
+      }
+    };
+
+    // B. 取得裝置 Token (這串要給 .NET Server 用)
+    const getFCMToken = async () => {
+      try {
+        const token = await messaging().getToken();
+        console.log('----- FCM Device Token -----');
+        console.log(token);
+        console.log('----------------------------');
+      } catch (error) {
+        console.log('取得 Token 失敗:', error);
+      }
+    };
+
+    // C. 前景接收監聽 (App 打開時)
+    const unsubscribe = messaging().onMessage(async remoteMessage => {
+      Alert.alert(
+        remoteMessage.notification?.title || '新通知',
+        remoteMessage.notification?.body || '收到訊息內容'
+      );
+    });
+
+    // D. 點擊背景通知開啟 App 的處理
+    messaging().onNotificationOpenedApp(remoteMessage => {
+      console.log('從背景點擊通知開啟 App:', remoteMessage.notification);
+    });
+
+    requestUserPermission();
+
+    return unsubscribe; // 清除監聽器
+  }, []);
+  // --- 新增通知邏輯結束 ---
+
   const onPressButton = () => {
     Linking.openURL('https://website.com')
   };
